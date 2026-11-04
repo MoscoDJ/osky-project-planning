@@ -11,9 +11,33 @@ Cada participante es un modelo del catálogo de frontera más una **vía de acce
 
 | Vía | Cómo se usa | Herramientas |
 |---|---|---|
-| CLI con login | Claude Code (suscripción Claude) o Codex (suscripción ChatGPT) | Edita el plan, búsqueda web, lee carpetas de contexto |
+| CLI con login | Claude Code (suscripción Claude) o Codex (suscripción ChatGPT) | Edita el plan con sus herramientas; búsqueda web, carpetas de contexto e imágenes propias del CLI |
 | CLI con clave | Claude Code, Codex o Gemini CLI con clave de API | Igual que arriba, facturado a la API |
-| API | Anthropic (SDK oficial), OpenAI, Google, xAI, Moonshot, DeepSeek, Alibaba, Z.ai, OpenRouter, DigitalOcean, Replicate | Recibe el plan en el mensaje y lo devuelve completo |
+| API | Anthropic (SDK oficial), OpenAI, Google, xAI, Moonshot, DeepSeek, Alibaba, Z.ai, OpenRouter, DigitalOcean | Recibe el plan en el mensaje y lo devuelve completo; antes investiga con las herramientas de la app |
+| API sin herramientas | Replicate | Solo el mensaje: no consulta archivos ni la web |
+
+### Herramientas de los modelos
+
+Los modelos por API (todas las vías salvo Replicate) usan herramientas que ejecuta la app:
+
+| Herramienta | Qué hace |
+|---|---|
+| `listar_archivos`, `buscar_texto` | Recorren el workspace y las carpetas de contexto |
+| `leer_archivo` | Texto con números de línea, PDF y Word como texto, imágenes (PNG, JPEG, GIF, WebP) para que el modelo las vea |
+| `descomprimir` | Extrae .zip, .tar, .tar.gz, .tgz y .gz dentro de `.debate/extraidos/` del workspace |
+| `buscar_web` | Busca en internet con el buscador elegido en Ajustes |
+| `leer_url` | Abre páginas, PDF e imágenes públicas (bloquea direcciones locales y privadas) |
+
+Solo leen dentro del workspace y de las carpetas de contexto, y nunca el estado del debate
+(`debate.json`, `.debate/`, `.git`), que revelaría qué modelo es cada participante. La
+búsqueda web usa, en modo automático, Brave Search o Tavily si hay clave y si no Google
+Search a través de Gemini con la misma `GEMINI_API_KEY`. La API de Anthropic conserva su
+búsqueda web propia; OpenRouter usa su plugin web si la app no tiene buscador.
+
+Los CLIs ya traen archivos, web e imágenes. La app les añade por MCP lo que les falta:
+`descomprimir` y `leer_documento` (PDF y Word como texto). Claude Code las recibe con
+`--mcp-config`, Codex con `-c mcp_servers.osky…` y aprobación previa, y Gemini CLI con
+`.gemini/settings.json` en el workspace (excluido de git) y la carpeta marcada como confiable.
 
 Catálogo (solo topes de gama, verificado el 2-oct-2026; Gemini 4 Argon desde el 19-oct-2026):
 Claude Fable 5.1, Claude Opus 5.5, GPT-6 Astra, Gemini 4 Argon, Grok 4.7, Kimi K3, DeepSeek V4
@@ -24,9 +48,12 @@ para escribir un id a mano cuando salga un modelo nuevo.
 Notas de acceso:
 - Gemini CLI ya no acepta login de cuentas personales de Google desde el 18-jun-2026; se usa
   con `GEMINI_API_KEY`. La app también lee la clave de `~/.gemini/.env`.
+- La app necesita Gemini CLI 0.60.0 o posterior (`npm install -g @google/gemini-cli@latest`);
+  Ajustes marca las versiones anteriores como desactualizadas.
 - Gemini 4 Argon consolida por defecto vía la API oficial de Google con la misma
-  `GEMINI_API_KEY`. En Gemini CLI queda como vía experimental: el CLI todavía no registra el
-  modelo y avisa que no está optimizado para Gemini 4.
+  `GEMINI_API_KEY`. También funciona en Gemini CLI 0.60 o posterior (probado el 3-nov-2026
+  con búsqueda web, archivos y las herramientas de la app), aunque el CLI avisa que no está
+  optimizado para Gemini 4.
 - Claude Fable 5.1 en Claude Code con login: en Pro solo con créditos de uso; en Max y en
   asientos premium de Team, incluido hasta el 50% del límite semanal.
 - Codex con clave usa `CODEX_API_KEY` solo para `codex exec`; no toca el login guardado.

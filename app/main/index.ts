@@ -4,6 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import chokidar, { type FSWatcher } from "chokidar";
 import { DebateEngine } from "../../src/core/engine.js";
+import type { ToolServer } from "../../src/core/tools/mcp-server.js";
+import { SEARCH_PROVIDERS, type WebSearchBackend } from "../../src/core/tools/websearch.js";
 import { createRegistry, fakeParticipants, FAKE_MODELS, loadConfig, saveConfig, type AppConfig, type ModelDefaults } from "../../src/core/config.js";
 import { CATALOG } from "../../src/core/catalog.js";
 import { PROVIDERS } from "../../src/core/providers.js";
@@ -128,8 +130,16 @@ export interface CreateOptions {
   decisions: string[];
 }
 
+/**
+ * Servidor MCP de herramientas para los CLIs: el propio ejecutable de la app en modo Node
+ * corre out/main/mcp.cjs (dentro del asar, que Node de Electron lee sin desempaquetar).
+ */
+function toolServer(): ToolServer {
+  return { command: process.execPath, args: [path.join(here, "mcp.cjs")], env: { ELECTRON_RUN_AS_NODE: "1" } };
+}
+
 function registry(): ReturnType<typeof createRegistry> {
-  return createRegistry(cfg, new FakeAdapter());
+  return createRegistry(cfg, new FakeAdapter(), toolServer());
 }
 
 async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -206,6 +216,8 @@ function registerIpc(): void {
     models: cfg.models,
     rounds: cfg.rounds,
     autoSubstitute: cfg.autoSubstitute,
+    webSearch: cfg.webSearch,
+    searchProviders: SEARCH_PROVIDERS,
     fakeModels: FAKE_MODELS,
     catalog: CATALOG,
     providers: PROVIDERS,
@@ -216,7 +228,7 @@ function registerIpc(): void {
   ipcMain.handle("settings:status", () => providerStatuses(cfg));
 
   ipcMain.handle("settings:setKey", async (_e, name: string, value: string) => {
-    if (!PROVIDERS.some((p) => p.keyEnv === name)) throw new Error(`Clave desconocida: ${name}`);
+    if (!PROVIDERS.some((p) => p.keyEnv === name) && !SEARCH_PROVIDERS.some((p) => p.keyEnv === name)) throw new Error(`Clave desconocida: ${name}`);
     await setSecret(cfg.configDir, name, value);
     return providerStatuses(cfg);
   });
@@ -227,7 +239,7 @@ function registerIpc(): void {
 
   ipcMain.handle(
     "settings:save",
-    async (_e, s: { models: ModelDefaults; rounds?: number; autoSubstitute?: boolean; debatesRoot?: string }) => {
+    async (_e, s: { models: ModelDefaults; rounds?: number; autoSubstitute?: boolean; debatesRoot?: string; webSearch?: WebSearchBackend }) => {
       if (!s.models?.participants || s.models.participants.length < 2) throw new Error("Se necesitan al menos dos participantes por defecto.");
       cfg.models = {
         participants: s.models.participants.map(normalizeSpec),
@@ -238,6 +250,7 @@ function registerIpc(): void {
       if (s.rounds) cfg.rounds = Math.max(1, Math.min(10, s.rounds));
       if (typeof s.autoSubstitute === "boolean") cfg.autoSubstitute = s.autoSubstitute;
       if (s.debatesRoot?.trim()) cfg.debatesRoot = s.debatesRoot.trim();
+      if (s.webSearch && ["auto", "gemini", "brave", "tavily", "none"].includes(s.webSearch)) cfg.webSearch = s.webSearch;
       await saveConfig(cfg);
       return { ok: true };
     },

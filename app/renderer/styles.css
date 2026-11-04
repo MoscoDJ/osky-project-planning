@@ -312,6 +312,9 @@ pre {
 .small {
   font-size: 12px;
 }
+.small.err {
+  color: var(--err);
+}
 
 .side .list {
   flex: 1;

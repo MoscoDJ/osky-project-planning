@@ -27,6 +27,8 @@ export interface CatalogModel {
   priceIn: number;
   priceOut: number;
   contextK: number;
+  /** false si el modelo no acepta imágenes; sin declarar se asume que sí. */
+  vision?: boolean;
   notes?: string;
   offerings: Offering[];
 }
@@ -91,7 +93,7 @@ export const CATALOG: CatalogModel[] = [
     offerings: [
       { provider: "google", access: "api", model: "gemini-4-argon", effort: "high" },
       { provider: "openrouter", access: "api", model: "google/gemini-4-argon", effort: "high" },
-      { provider: "gemini-cli", access: "cli-key", model: "gemini-4-argon", note: "Experimental: Gemini CLI aún no registra Argon y avisa que no está optimizado para Gemini 4." },
+      { provider: "gemini-cli", access: "cli-key", model: "gemini-4-argon", note: "Requiere Gemini CLI 0.60 o posterior. Probado el 3-nov-2026; el CLI avisa que no está optimizado para Gemini 4." },
     ],
   },
   {
@@ -141,6 +143,7 @@ export const CATALOG: CatalogModel[] = [
     priceIn: 0.66,
     priceOut: 1.98,
     contextK: 1000,
+    vision: false,
     offerings: [
       { provider: "deepseek", access: "api", model: "deepseek-v4-pro" },
       { provider: "openrouter", access: "api", model: "deepseek/deepseek-v4-pro-0813" },
@@ -154,6 +157,7 @@ export const CATALOG: CatalogModel[] = [
     priceIn: 2,
     priceOut: 6,
     contextK: 1000,
+    vision: false,
     offerings: [
       { provider: "alibaba", access: "api", model: "qwen3.8-max" },
       { provider: "openrouter", access: "api", model: "qwen/qwen3.8-max-0902" },
@@ -167,6 +171,7 @@ export const CATALOG: CatalogModel[] = [
     priceIn: 1.4,
     priceOut: 4.4,
     contextK: 1000,
+    vision: false,
     offerings: [
       { provider: "zai", access: "api", model: "glm-5.3" },
       { provider: "openrouter", access: "api", model: "z-ai/glm-5.3" },

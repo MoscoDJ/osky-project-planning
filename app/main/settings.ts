@@ -8,6 +8,22 @@ import { PROVIDERS, getProvider, type CliBinary } from "../../src/core/providers
 import { getSecret, secretStatus } from "../../src/core/secrets.js";
 import type { AppConfig } from "../../src/core/config.js";
 import { findExecutable } from "./paths.js";
+import { MIN_GEMINI_CLI } from "../../src/core/adapters/gemini.js";
+import { SEARCH_PROVIDERS } from "../../src/core/tools/websearch.js";
+
+/** Versión mínima que la app necesita de cada CLI. */
+const MIN_VERSION: Partial<Record<CliBinary, string>> = { gemini: MIN_GEMINI_CLI };
+
+/** Compara versiones "a.b.c" (ignora sufijos). Negativo si a < b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = b.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
 
 export interface CliStatus {
   binary: CliBinary;
@@ -16,6 +32,8 @@ export interface CliStatus {
   version?: string;
   login: "logged-in" | "logged-out" | "unknown" | "not-supported";
   loginDetail?: string;
+  /** Aviso si la versión instalada es menor que la que necesita la app. */
+  outdated?: string;
 }
 
 export interface ProviderStatus {
@@ -45,6 +63,11 @@ export async function cliStatus(binary: CliBinary, configured: string): Promise<
   if (!exe) return { binary, installed: false, login: "unknown" };
   const v = await run(exe, ["--version"]);
   const st: CliStatus = { binary, installed: v.code === 0, path: exe, version: v.out.split("\n")[0]?.slice(0, 80), login: "unknown" };
+  const num = v.out.match(/\d+\.\d+\.\d+/)?.[0];
+  const min = MIN_VERSION[binary];
+  if (st.installed && num && min && compareVersions(num, min) < 0) {
+    st.outdated = `${binary} ${num} es demasiado viejo; la app necesita ${min} o posterior`;
+  }
   if (binary === "claude") {
     const a = await run(exe, ["auth", "status"]);
     try {
@@ -78,6 +101,11 @@ export async function providerStatuses(cfg: AppConfig): Promise<ProviderStatus[]
       cli = await cliCache.get(p.binary);
     }
     out.push({ id: p.id, keyEnv: p.keyEnv, keySet: ks.set, keyHint: ks.hint, keySource: (ks as any).source, cli });
+  }
+  // Buscadores de la app para los modelos por API: id "search:<buscador>".
+  for (const sp of SEARCH_PROVIDERS) {
+    const ks = secretStatus(cfg.configDir, sp.keyEnv);
+    out.push({ id: `search:${sp.id}`, keyEnv: sp.keyEnv, keySet: ks.set, keyHint: ks.hint, keySource: (ks as any).source });
   }
   return out;
 }

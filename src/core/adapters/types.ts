@@ -74,3 +74,14 @@ export function rawLogger(logFile: string): (line: string) => void {
 export function tail(s: string, n = 800): string {
   return s.length > n ? s.slice(-n) : s;
 }
+
+/**
+ * Resumen del stderr de un CLI: primero las líneas que parecen el error (los CLIs imprimen
+ * la causa arriba y la ayuda completa debajo), y si no hay ninguna, el final.
+ */
+export function stderrSummary(stderr: string, n = 800): string {
+  const lines = stderr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const key = lines.filter((l) => /unknown (argument|option)|not enough arguments|invalid|error|failed|no se|not found|unauthori[sz]ed|forbidden/i.test(l) && !/^-/.test(l));
+  if (key.length) return tail(key.slice(0, 4).join(" | "), n);
+  return tail(stderr, n);
+}

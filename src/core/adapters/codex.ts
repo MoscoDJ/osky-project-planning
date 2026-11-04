@@ -2,11 +2,35 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { AdapterEvent } from "../types.js";
 import { execCmd, extractJson, safeJsonParse } from "../fsutil.js";
-import { envSecrets, rawLogger, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
+import { MCP_SERVER_NAME, toolServerArgs, type ToolServer } from "../tools/mcp-server.js";
+import { envSecrets, rawLogger, stderrSummary, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
 
 export interface CodexAdapterOptions {
   binary?: string;
   secrets?: SecretResolver;
+  /** Servidor MCP de la app (descomprimir, leer PDF y Word). */
+  toolServer?: ToolServer;
+}
+
+/**
+ * Declara el servidor MCP de la app con `-c` (valores TOML; las cadenas y arreglos JSON son
+ * TOML válido). Sus herramientas se aprueban de antemano: en `codex exec` no hay a quién
+ * preguntar y, sin esto, la política de aprobación las bloquea.
+ */
+export function codexMcpArgs(ts: ToolServer): string[] {
+  const k = `mcp_servers.${MCP_SERVER_NAME}`;
+  const env = Object.entries(ts.env ?? {})
+    .map(([name, v]) => `${name}=${JSON.stringify(v)}`)
+    .join(", ");
+  return [
+    "-c",
+    `${k}.command=${JSON.stringify(ts.command)}`,
+    "-c",
+    `${k}.args=${JSON.stringify(ts.args)}`,
+    ...(env ? ["-c", `${k}.env={${env}}`] : []),
+    "-c",
+    `${k}.default_tools_approval_mode="approve"`,
+  ];
 }
 
 /**
@@ -22,10 +46,12 @@ export class CodexAdapter implements Adapter {
   readonly supportsResume = true;
   private binary: string;
   private secrets: SecretResolver;
+  private toolServer?: ToolServer;
 
   constructor(opts: CodexAdapterOptions = {}) {
     this.binary = opts.binary ?? "codex";
     this.secrets = opts.secrets ?? envSecrets;
+    this.toolServer = opts.toolServer;
   }
 
   async runTurn(req: TurnRequest, onEvent: (e: AdapterEvent) => void): Promise<TurnResult> {
@@ -76,6 +102,10 @@ export class CodexAdapter implements Adapter {
       ];
       for (const d of req.contextDirs) args.push("--add-dir", d);
       args.push("-");
+    }
+    if (this.toolServer) {
+      // Las opciones de `exec` van antes del "-" final que indica el prompt por stdin.
+      args.splice(args.length - 1, 0, ...codexMcpArgs(toolServerArgs(this.toolServer, req.workspace, req.contextDirs)));
     }
 
     // Modo clave: CODEX_API_KEY vale solo para `codex exec` y no toca el login guardado.
@@ -152,7 +182,7 @@ export class CodexAdapter implements Adapter {
       return { ok: false, error: `codex: ${errorMsg}`, modelsReported: [], text: lastMessage, sessionId };
     }
     if (r.code !== 0) {
-      return { ok: false, error: `codex salió con código ${r.code}. stderr: ${tail(r.stderr)}`, modelsReported: [], text: lastMessage, sessionId };
+      return { ok: false, error: `codex salió con código ${r.code}. stderr: ${stderrSummary(r.stderr)}`, modelsReported: [], text: lastMessage, sessionId };
     }
 
     let acta: unknown;

@@ -8,6 +8,7 @@ import { CATALOG, offeringKey, resolveSpecRef, specRef } from "../core/catalog.j
 import { ACCESS_LABEL, PROVIDERS, getProvider } from "../core/providers.js";
 import { secretStatus, setSecret } from "../core/secrets.js";
 import { FakeAdapter } from "../core/adapters/fake.js";
+import { cliToolServer } from "../core/tools/server-path.js";
 import { renderActa } from "../core/schema.js";
 import { STATE_FILE } from "../core/prompts.js";
 import type { EngineEvent, TurnRecord } from "../core/types.js";
@@ -110,7 +111,7 @@ async function openEngine(arg: string | undefined): Promise<DebateEngine> {
   const opts = program.opts();
   const cfg = await loadConfig(opts.configDir);
   const ws = await resolveWorkspace(arg);
-  const engine = await DebateEngine.open(ws, createRegistry(cfg));
+  const engine = await DebateEngine.open(ws, createRegistry(cfg, undefined, cliToolServer()));
   attachLogger(engine, opts.quiet);
   return engine;
 }
@@ -145,7 +146,7 @@ program
       : o.model?.length
         ? (o.model as string[]).map(resolveSpecRef)
         : cfg.models.participants;
-    const registry = createRegistry(cfg, new FakeAdapter());
+    const registry = createRegistry(cfg, new FakeAdapter(), cliToolServer());
     const engine = await DebateEngine.create(
       {
         root: o.root ?? cfg.debatesRoot,

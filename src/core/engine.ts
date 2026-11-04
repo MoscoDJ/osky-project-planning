@@ -790,7 +790,8 @@ export class DebateEngine {
       spec,
       role: "consolidator",
       allowWeb: false,
-      contextDirs: [],
+      // El consolidador puede consultar las carpetas de contexto para no contradecirlas.
+      contextDirs: s.config.contextDirs,
       targetFile: CANDIDATE_FILE,
       planContent,
       logFile: path.join(ws, info.logFile!),

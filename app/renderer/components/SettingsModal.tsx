@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ModelDefaults, ModelSpec, ProviderStatus, UiConfig } from "../api";
+import type { ModelDefaults, ModelSpec, ProviderStatus, SearchProviderDef, UiConfig, WebSearchBackend } from "../api";
 import { ACCESS_LABEL, LETTER_CLASS, ModelPicker } from "./ModelPicker";
 
 const LETTERS = "ABCDEFGHIJ".split("");
@@ -80,7 +80,10 @@ function ProviderRow({
       {st?.cli && (
         <div className="row small">
           {st.cli.installed ? (
-            <span className="badge ok">{st.cli.version ?? "instalado"}</span>
+            <span className={`badge ${st.cli.outdated ? "err" : "ok"}`} title={st.cli.outdated}>
+              {st.cli.version ?? "instalado"}
+              {st.cli.outdated ? " · desactualizado" : ""}
+            </span>
           ) : (
             <span className="badge err">{p.binary} no instalado</span>
           )}
@@ -103,6 +106,11 @@ function ProviderRow({
               Iniciar sesión…
             </button>
           )}
+        </div>
+      )}
+      {st?.cli?.outdated && (
+        <div className="small err">
+          {st.cli.outdated}.{p.updateCommand ? <> Actualízalo con <code>{p.updateCommand}</code> y pulsa Actualizar estado.</> : null}
         </div>
       )}
       {p.keyEnv && (
@@ -160,6 +168,73 @@ function ProviderRow({
   );
 }
 
+const SEARCH_LABEL: Record<WebSearchBackend, string> = {
+  auto: "Automática (Brave, luego Tavily, luego Google vía Gemini)",
+  brave: "Brave Search",
+  tavily: "Tavily",
+  gemini: "Google Search vía Gemini",
+  none: "Desactivada",
+};
+
+/** Buscador que usarán los modelos por API con la configuración y las claves actuales. */
+function activeSearch(config: UiConfig, choice: WebSearchBackend, statuses: ProviderStatus[] | null): string {
+  if (choice === "none") return "Los modelos por API no buscarán en la web; solo podrán abrir URLs concretas.";
+  if (!statuses) return "…";
+  const has = (id: string) => statuses.find((x) => x.id === `search:${id}`)?.keySet;
+  const order = choice === "auto" ? ["brave", "tavily", "gemini"] : [choice];
+  const found = order.find(has);
+  if (!found) return `Falta la clave de ${choice === "auto" ? "algún buscador" : SEARCH_LABEL[choice]}: sin ella, los modelos por API no podrán buscar.`;
+  return `Buscarán con ${config.searchProviders.find((p) => p.id === found)?.label ?? found}. Los CLIs (Claude Code, Codex, Gemini CLI) usan su propia búsqueda.`;
+}
+
+function SearchKeyRow({ sp, st, onStatuses }: { sp: SearchProviderDef; st?: ProviderStatus; onStatuses: (s: ProviderStatus[]) => void }) {
+  const [key, setKey] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const save = async (value: string) => {
+    try {
+      onStatuses(await window.api.setKey(sp.keyEnv, value));
+      setKey("");
+      setMsg(value ? "Clave guardada." : "Clave borrada.");
+    } catch (e: any) {
+      setMsg(String(e?.message ?? e));
+    }
+  };
+  return (
+    <div className="prov">
+      <div className="prov-head">
+        <strong>{sp.label}</strong>
+        <span className="badge">buscador</span>
+      </div>
+      <div className="small muted">{sp.notes}</div>
+      {sp.id === "gemini" ? (
+        <div className="row small">
+          <code>{sp.keyEnv}</code>
+          {st?.keySet ? <span className="badge ok">configurada …{st.keyHint}</span> : <span className="badge">sin clave</span>}
+          <span className="muted">Es la misma clave de Google Gemini API (arriba).</span>
+        </div>
+      ) : (
+        <div className="row">
+          <code className="small">{sp.keyEnv}</code>
+          {st?.keySet ? <span className="badge ok">configurada …{st.keyHint}</span> : <span className="badge">sin clave</span>}
+          <input type="password" placeholder="Pegar clave" value={key} onChange={(e) => setKey(e.target.value)} style={{ flex: 1, minWidth: 160 }} />
+          <button className="primary" disabled={!key.trim()} onClick={() => save(key)}>
+            Guardar
+          </button>
+          {st?.keySet && st.keySource === "secrets" && (
+            <button className="danger" onClick={() => save("")}>
+              Borrar
+            </button>
+          )}
+          <a href="#" onClick={(e) => (e.preventDefault(), window.api.openExternal(sp.keyUrl))}>
+            Obtener clave
+          </a>
+        </div>
+      )}
+      {msg && <div className="small muted">{msg}</div>}
+    </div>
+  );
+}
+
 export function SettingsModal({
   config,
   onClose,
@@ -175,6 +250,7 @@ export function SettingsModal({
   const [rounds, setRounds] = useState(config.rounds);
   const [autoSub, setAutoSub] = useState(config.autoSubstitute);
   const [root, setRoot] = useState(config.debatesRoot);
+  const [webSearch, setWebSearch] = useState<WebSearchBackend>(config.webSearch ?? "auto");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -187,7 +263,7 @@ export function SettingsModal({
     setSaving(true);
     setError(null);
     try {
-      await window.api.saveSettings({ models, rounds, autoSubstitute: autoSub, debatesRoot: root });
+      await window.api.saveSettings({ models, rounds, autoSubstitute: autoSub, debatesRoot: root, webSearch });
       onSaved();
       onClose();
     } catch (e: any) {
@@ -238,6 +314,19 @@ export function SettingsModal({
             </label>
             <label>Carpeta de debates</label>
             <input value={root} onChange={(e) => setRoot(e.target.value)} />
+            <label>Búsqueda web (modelos por API)</label>
+            <div>
+              <select value={webSearch} onChange={(e) => setWebSearch(e.target.value as WebSearchBackend)}>
+                {(Object.keys(SEARCH_LABEL) as WebSearchBackend[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SEARCH_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+              <div className="small muted" style={{ marginTop: 4 }}>
+                {activeSearch(config, webSearch, statuses)}
+              </div>
+            </div>
           </div>
         )}
 
@@ -245,6 +334,13 @@ export function SettingsModal({
           <div className="provs">
             {config.providers.map((p) => (
               <ProviderRow key={p.id} config={config} p={p} st={statuses?.find((s) => s.id === p.id)} onStatuses={setStatuses} />
+            ))}
+            <h4 style={{ margin: "14px 0 4px" }}>Buscadores para los modelos por API</h4>
+            <div className="small muted">
+              Los modelos por API investigan con la herramienta de búsqueda de la app. Elige el buscador en Modelos por defecto; aquí van sus claves.
+            </div>
+            {config.searchProviders.map((sp) => (
+              <SearchKeyRow key={sp.id} sp={sp} st={statuses?.find((s) => s.id === `search:${sp.id}`)} onStatuses={setStatuses} />
             ))}
           </div>
         )}

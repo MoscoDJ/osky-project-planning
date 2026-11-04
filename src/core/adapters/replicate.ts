@@ -1,6 +1,7 @@
 import type { AdapterEvent } from "../types.js";
 import { extractJson } from "../fsutil.js";
 import { httpHint, inlineSystemPrompt, parseInlineOutput, readSse } from "./inline.js";
+import { toolsPromptSection } from "../tools/toolkit.js";
 import { envSecrets, rawLogger, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
 
 export interface ReplicateAdapterOptions {
@@ -37,7 +38,8 @@ export class ReplicateAdapter implements Adapter {
 
     const input: Record<string, unknown> = {
       prompt: req.prompt,
-      system_prompt: inlineSystemPrompt(req),
+      // Replicate no ofrece llamadas a herramientas de forma uniforme: se avisa al modelo.
+      system_prompt: inlineSystemPrompt(req) + toolsPromptSection({ defs: [], workspace: req.workspace, contextDirs: req.contextDirs }),
       max_tokens: 64000,
       ...(req.spec.effort ? { reasoning_effort: req.spec.effort } : {}),
       ...(req.spec.params ?? {}),

@@ -1,8 +1,9 @@
 import type { DebateState, EngineEvent, ModelSpec } from "../../src/core/types";
 import type { CatalogModel } from "../../src/core/catalog";
 import type { ProviderDef } from "../../src/core/providers";
+import type { SearchProviderDef, WebSearchBackend } from "../../src/core/tools/websearch";
 
-export type { CatalogModel, ProviderDef, ModelSpec };
+export type { CatalogModel, ProviderDef, ModelSpec, SearchProviderDef, WebSearchBackend };
 
 export interface ModelDefaults {
   participants: ModelSpec[];
@@ -18,6 +19,7 @@ export interface CliStatus {
   version?: string;
   login: "logged-in" | "logged-out" | "unknown" | "not-supported";
   loginDetail?: string;
+  outdated?: string;
 }
 
 export interface ProviderStatus {
@@ -73,6 +75,8 @@ export interface UiConfig {
   models: ModelDefaults;
   rounds: number;
   autoSubstitute: boolean;
+  webSearch: WebSearchBackend;
+  searchProviders: SearchProviderDef[];
   fakeModels: ModelDefaults;
   catalog: CatalogModel[];
   providers: ProviderDef[];
@@ -94,7 +98,7 @@ export interface Api {
   setKey(name: string, value: string): Promise<ProviderStatus[]>;
   testProvider(id: string): Promise<{ ok: boolean; detail: string }>;
   login(id: string): Promise<string>;
-  saveSettings(s: { models: ModelDefaults; rounds?: number; autoSubstitute?: boolean; debatesRoot?: string }): Promise<{ ok: boolean }>;
+  saveSettings(s: { models: ModelDefaults; rounds?: number; autoSubstitute?: boolean; debatesRoot?: string; webSearch?: WebSearchBackend }): Promise<{ ok: boolean }>;
   openPath(target: string): Promise<string>;
   openExternal(url: string): Promise<void>;
   onEvent(cb: (ev: UiEvent) => void): () => void;

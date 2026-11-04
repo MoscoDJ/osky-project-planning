@@ -21,6 +21,7 @@ export function readiness(spec: ModelSpec, providers: ProviderDef[], statuses: P
   const st = statuses.find((x) => x.id === spec.provider);
   if (!p || !st) return { ok: false, text: "proveedor desconocido" };
   if (p.kind === "cli" && st.cli && !st.cli.installed) return { ok: false, text: `${p.binary} no instalado` };
+  if (p.kind === "cli" && st.cli?.outdated) return { ok: false, text: `actualiza ${p.binary}` };
   if (spec.access === "cli-login") {
     if (st.cli?.login === "logged-in") return { ok: true, text: `login ✓${st.cli.loginDetail ? ` · ${st.cli.loginDetail}` : ""}` };
     if (st.cli?.login === "logged-out") return { ok: false, text: "falta iniciar sesión" };

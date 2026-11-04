@@ -13,6 +13,8 @@ import { FakeAdapter } from "./adapters/fake.js";
 import { Registry } from "./adapters/registry.js";
 import type { SecretResolver } from "./adapters/types.js";
 import { resolveSpecRef } from "./catalog.js";
+import type { WebSearchBackend } from "./tools/websearch.js";
+import type { ToolServer } from "./tools/mcp-server.js";
 import { normalizeSpec } from "./engine.js";
 import { defaultConfigDir, getSecret, loadSecretsIntoEnv, migrateLegacyConfig } from "./secrets.js";
 
@@ -33,6 +35,8 @@ export interface AppConfig {
   turnTimeoutMs: number;
   changeRatioThreshold: number;
   autoSubstitute: boolean;
+  /** Buscador que la app ofrece como herramienta a los modelos por API. */
+  webSearch: WebSearchBackend;
 }
 
 export const DEFAULT_MODELS: ModelDefaults = {
@@ -51,6 +55,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   turnTimeoutMs: 20 * 60 * 1000,
   changeRatioThreshold: 0.6,
   autoSubstitute: true,
+  webSearch: "auto",
 };
 
 const fake = (model: string, label: string): ModelSpec => ({ adapter: "fake", model, label, provider: "fake", access: "api" });
@@ -127,14 +132,18 @@ export function secretResolver(cfg: AppConfig): SecretResolver {
   return (name) => getSecret(cfg.configDir, name);
 }
 
-export function createRegistry(cfg: AppConfig, fakeAdapter?: FakeAdapter): Registry {
+/**
+ * @param toolServer cómo lanzar el servidor MCP de herramientas para los CLIs; lo aporta quien
+ * empaqueta (la app de Electron o la CLI). Sin él, los CLIs usan solo sus herramientas propias.
+ */
+export function createRegistry(cfg: AppConfig, fakeAdapter?: FakeAdapter, toolServer?: ToolServer): Registry {
   const secrets = secretResolver(cfg);
   return new Registry([
-    new ClaudeAdapter({ binary: cfg.paths.claude, secrets }),
-    new CodexAdapter({ binary: cfg.paths.codex, secrets }),
-    new GeminiAdapter({ binary: cfg.paths.gemini, secrets }),
-    new OpenAICompatAdapter({ secrets }),
-    new AnthropicAdapter({ secrets }),
+    new ClaudeAdapter({ binary: cfg.paths.claude, secrets, toolServer }),
+    new CodexAdapter({ binary: cfg.paths.codex, secrets, toolServer }),
+    new GeminiAdapter({ binary: cfg.paths.gemini, secrets, toolServer }),
+    new OpenAICompatAdapter({ secrets, webSearch: cfg.webSearch }),
+    new AnthropicAdapter({ secrets, webSearch: cfg.webSearch }),
     new ReplicateAdapter({ secrets }),
     fakeAdapter ?? new FakeAdapter(),
   ]);

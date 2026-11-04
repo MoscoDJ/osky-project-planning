@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { AdapterEvent } from "../types.js";
 import { execCmd, extractJson, safeJsonParse } from "../fsutil.js";
-import { envSecrets, rawLogger, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
+import { MCP_SERVER_NAME, MCP_TOOLS, toolServerArgs, type ToolServer } from "../tools/mcp-server.js";
+import { envSecrets, rawLogger, stderrSummary, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
 
 export interface ClaudeAdapterOptions {
   binary?: string;
   secrets?: SecretResolver;
+  /** Servidor MCP de la app (descomprimir, leer PDF y Word). */
+  toolServer?: ToolServer;
 }
 
 interface ClaudeResult {
@@ -32,10 +35,12 @@ export class ClaudeAdapter implements Adapter {
   readonly supportsResume = true;
   private binary: string;
   private secrets: SecretResolver;
+  private toolServer?: ToolServer;
 
   constructor(opts: ClaudeAdapterOptions = {}) {
     this.binary = opts.binary ?? "claude";
     this.secrets = opts.secrets ?? envSecrets;
+    this.toolServer = opts.toolServer;
   }
 
   async runTurn(req: TurnRequest, onEvent: (e: AdapterEvent) => void): Promise<TurnResult> {
@@ -57,6 +62,11 @@ export class ClaudeAdapter implements Adapter {
     args.push(req.sessionId ? "--resume" : "--session-id", sessionId);
     for (const d of req.contextDirs) args.push("--add-dir", d);
     args.push("--json-schema", JSON.stringify(req.schema));
+    if (this.toolServer) {
+      const ts = toolServerArgs(this.toolServer, req.workspace, req.contextDirs);
+      args.push("--mcp-config", JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { command: ts.command, args: ts.args, env: ts.env ?? {} } } }));
+      tools.push(...MCP_TOOLS.map((t) => `mcp__${MCP_SERVER_NAME}__${t}`));
+    }
     args.push("--allowedTools", tools.join(","));
     args.push("--disallowedTools", "Bash,NotebookEdit,Agent,Task");
 
@@ -139,7 +149,7 @@ export class ClaudeAdapter implements Adapter {
     if (!result) {
       return {
         ok: false,
-        error: `claude: sin evento result (código ${r.code}). stderr: ${tail(r.stderr)}`,
+        error: `claude: sin evento result (código ${r.code}). stderr: ${stderrSummary(r.stderr)}`,
         modelsReported,
         text: partialText,
         sessionId,

@@ -19,6 +19,8 @@ export interface ProviderDef {
   binary?: CliBinary;
   /** CLI: comando de login interactivo que se abre en una terminal. */
   loginCommand?: string[];
+  /** CLI: cómo actualizarlo. */
+  updateCommand?: string;
   /** Qué ofrece de búsqueda web para el modelo. */
   web: "native" | "plugin" | "none";
   notes?: string;
@@ -35,6 +37,7 @@ export const PROVIDERS: ProviderDef[] = [
     keyUrl: "https://platform.claude.com/settings/keys",
     binary: "claude",
     loginCommand: ["claude", "auth", "login"],
+    updateCommand: "claude update",
     web: "native",
     notes: "Con login usa la suscripción Pro/Max; con clave factura a la API. Edita el plan con sus propias herramientas.",
   },
@@ -48,6 +51,7 @@ export const PROVIDERS: ProviderDef[] = [
     keyUrl: "https://platform.openai.com/api-keys",
     binary: "codex",
     loginCommand: ["codex", "login"],
+    updateCommand: "npm install -g @openai/codex@latest",
     web: "native",
     notes: "Con login usa la suscripción ChatGPT; con clave factura a la API de OpenAI.",
   },
@@ -60,6 +64,7 @@ export const PROVIDERS: ProviderDef[] = [
     keyEnv: "GEMINI_API_KEY",
     keyUrl: "https://aistudio.google.com/apikey",
     binary: "gemini",
+    updateCommand: "npm install -g @google/gemini-cli@latest",
     web: "native",
     notes: "Solo con clave de Gemini API: Google dejó de servir cuentas personales (gratis, AI Pro, Ultra) en Gemini CLI el 18-jun-2026; su sucesor con login es Antigravity CLI.",
   },

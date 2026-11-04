@@ -125,16 +125,16 @@ Al terminar entrega el acta en el formato JSON solicitado. Todas sus listas pued
 export function cliAnnex(adapter: AdapterId, role: "participant" | "consolidator", targetFile: string): string {
   switch (adapter) {
     case "claude":
-      return `\n## Herramientas\n\nUsa Read, Glob y Grep para consultar el workspace y las carpetas de contexto, y WebSearch/WebFetch si están habilitadas. Usa Edit o Write únicamente sobre \`${targetFile}\`. No tienes shell.\n`;
+      return `\n## Herramientas\n\nUsa Read, Glob y Grep para consultar el workspace y las carpetas de contexto (Read también te muestra imágenes), y WebSearch/WebFetch para investigar si la web está permitida. Para PDF y Word como texto usa \`mcp__osky__leer_documento\`; para .zip, .tar y .tar.gz usa \`mcp__osky__descomprimir\`, que extrae dentro del workspace. Usa Edit o Write únicamente sobre \`${targetFile}\`. No tienes shell.\n`;
     case "codex":
-      return `\n## Herramientas\n\nUsa la shell únicamente para leer archivos del workspace y de las carpetas de contexto (\`cat\`, \`sed -n\`, \`ls\`) y para editar \`${targetFile}\` con \`apply_patch\`. No ejecutes nada más: ni instalaciones, ni compilaciones, ni scripts del proyecto.\n`;
+      return `\n## Herramientas\n\nUsa la shell únicamente para leer archivos del workspace y de las carpetas de contexto (\`cat\`, \`sed -n\`, \`ls\`) y para editar \`${targetFile}\` con \`apply_patch\`. No ejecutes nada más: ni instalaciones, ni compilaciones, ni scripts del proyecto. Para ver imágenes usa \`view_image\`; para PDF y Word como texto y para descomprimir .zip o .tar, usa las herramientas \`leer_documento\` y \`descomprimir\` del servidor osky. Si la web está permitida, investiga con la búsqueda web.\n`;
     case "gemini":
-      return `\n## Herramientas\n\nUsa las herramientas de lectura para consultar el workspace y las de edición únicamente sobre \`${targetFile}\`. No ejecutes comandos de shell.\n`;
+      return `\n## Herramientas\n\nUsa las herramientas de lectura para consultar el workspace y las carpetas de contexto (también abren imágenes) y las de edición únicamente sobre \`${targetFile}\`. Si la web está permitida, investiga con \`google_web_search\` y \`web_fetch\`. Para PDF y Word como texto y para descomprimir .zip o .tar, usa las herramientas del servidor osky (\`leer_documento\`, \`descomprimir\`). No ejecutes comandos de shell.\n`;
     case "kimi":
     case "anthropic":
     case "openai-compat":
     case "replicate":
-      return `\n## Formato de entrega\n\nNo editas archivos. Recibirás el plan completo en el mensaje y devolverás el documento completo modificado en el formato indicado.\n`;
+      return `\n## Formato de entrega\n\nNo editas archivos. Recibirás el plan completo en el mensaje y devolverás el documento completo modificado en el formato indicado. Antes de entregar puedes consultar archivos y la web con las herramientas que se te describan en este turno.\n`;
     case "fake":
       return role === "consolidator" ? "\n## Simulado (consolidador)\n" : "\n## Simulado\n";
   }

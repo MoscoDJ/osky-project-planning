@@ -1,10 +1,41 @@
 import type { AdapterEvent } from "../types.js";
 import { execCmd, extractJson, safeJsonParse } from "../fsutil.js";
-import { envSecrets, rawLogger, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { MCP_SERVER_NAME, toolServerArgs, type ToolServer } from "../tools/mcp-server.js";
+import { envSecrets, rawLogger, stderrSummary, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
+
+/** Versión mínima de Gemini CLI con las opciones que usa el adaptador (`--skip-trust`, stream-json). */
+export const MIN_GEMINI_CLI = "0.60.0";
 
 export interface GeminiAdapterOptions {
   binary?: string;
   secrets?: SecretResolver;
+  /** Servidor MCP de la app (descomprimir, leer PDF y Word). */
+  toolServer?: ToolServer;
+}
+
+/**
+ * Gemini CLI solo acepta servidores MCP desde archivos de ajustes; el de sistema exige que su
+ * carpeta sea de root, así que se usa el ajuste del proyecto (`.gemini/settings.json` en el
+ * workspace). Ese archivo solo se carga con la carpeta marcada como confiable
+ * (GEMINI_CLI_TRUST_WORKSPACE=true) y se excluye de git para no ensuciar el historial del plan.
+ */
+async function writeGeminiMcpSettings(workspace: string, ts: ToolServer): Promise<void> {
+  const dir = path.join(workspace, ".gemini");
+  await fs.mkdir(dir, { recursive: true });
+  const settings = { mcpServers: { [MCP_SERVER_NAME]: { command: ts.command, args: ts.args, env: ts.env ?? {}, trust: true } } };
+  await fs.writeFile(path.join(dir, "settings.json"), JSON.stringify(settings, null, 2) + "\n");
+  const exclude = path.join(workspace, ".git", "info", "exclude");
+  try {
+    const cur = await fs.readFile(exclude, "utf8").catch(() => "");
+    if (!cur.split(/\r?\n/).includes(".gemini/")) {
+      await fs.mkdir(path.dirname(exclude), { recursive: true });
+      await fs.appendFile(exclude, `${cur && !cur.endsWith("\n") ? "\n" : ""}.gemini/\n`);
+    }
+  } catch {
+    /* sin repositorio: nada que excluir */
+  }
 }
 
 /**
@@ -20,10 +51,12 @@ export class GeminiAdapter implements Adapter {
   readonly supportsResume = true;
   private binary: string;
   private secrets: SecretResolver;
+  private toolServer?: ToolServer;
 
   constructor(opts: GeminiAdapterOptions = {}) {
     this.binary = opts.binary ?? "gemini";
     this.secrets = opts.secrets ?? envSecrets;
+    this.toolServer = opts.toolServer;
   }
 
   async runTurn(req: TurnRequest, onEvent: (e: AdapterEvent) => void): Promise<TurnResult> {
@@ -48,6 +81,10 @@ export class GeminiAdapter implements Adapter {
     const env = { ...process.env };
     const key = this.secrets("GEMINI_API_KEY");
     if (key) env.GEMINI_API_KEY = key;
+    if (this.toolServer) {
+      await writeGeminiMcpSettings(req.workspace, toolServerArgs(this.toolServer, req.workspace, req.contextDirs));
+      env.GEMINI_CLI_TRUST_WORKSPACE = "true";
+    }
 
     let sessionId = req.sessionId;
     let text = "";
@@ -104,10 +141,19 @@ export class GeminiAdapter implements Adapter {
     if (r.timedOut) {
       return { ok: false, error: `gemini: timeout tras ${req.timeoutMs} ms`, modelsReported, text, sessionId };
     }
+    if (/unknown arguments?:/i.test(r.stderr)) {
+      return {
+        ok: false,
+        error: `gemini: Gemini CLI desactualizado; no reconoce las opciones que usa la app (${stderrSummary(r.stderr, 200)}). Actualízalo a ${MIN_GEMINI_CLI} o posterior con: npm install -g @google/gemini-cli@latest`,
+        modelsReported,
+        text,
+        sessionId,
+      };
+    }
     if (errorMsg || (status && status !== "success") || r.code !== 0) {
       return {
         ok: false,
-        error: `gemini: ${errorMsg ?? status ?? `código ${r.code}`}. stderr: ${tail(r.stderr)}`,
+        error: `gemini: ${errorMsg ?? status ?? `código ${r.code}`}. stderr: ${stderrSummary(r.stderr)}`,
         modelsReported,
         text,
         sessionId,

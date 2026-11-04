@@ -6,7 +6,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   main: {
     build: {
-      lib: { entry: "app/main/index.ts" },
+      // mcp.cjs es el servidor de herramientas que los CLIs lanzan en cada turno.
+      lib: { entry: { index: "app/main/index.ts", mcp: "src/core/tools/mcp-main.ts" } },
       rollupOptions: { external: ["electron"], output: { format: "cjs", entryFileNames: "[name].cjs" } },
     },
   },
