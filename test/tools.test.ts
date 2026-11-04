@@ -20,7 +20,8 @@ let ws: string;
 let ref: string;
 
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "osky-tools-"));
+  // Ruta real: en macOS la carpeta temporal está detrás de un enlace (/var → /private/var).
+  root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "osky-tools-")));
   ws = path.join(root, "ws");
   ref = path.join(root, "ref");
   await fs.mkdir(path.join(ws, ".debate", "turns"), { recursive: true });
