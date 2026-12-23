@@ -5,6 +5,9 @@ import { execCmd, extractJson, safeJsonParse } from "../fsutil.js";
 import { MCP_SERVER_NAME, toolServerArgs, type ToolServer } from "../tools/mcp-server.js";
 import { envSecrets, rawLogger, stderrSummary, tail, type Adapter, type SecretResolver, type TurnRequest, type TurnResult } from "./types.js";
 
+/** Versión mínima de Codex CLI: GPT-6.3 Astra con login de ChatGPT la necesita (dic-2026). */
+export const MIN_CODEX_CLI = "0.177.1";
+
 export interface CodexAdapterOptions {
   binary?: string;
   secrets?: SecretResolver;
@@ -35,7 +38,7 @@ export function codexMcpArgs(ts: ToolServer): string[] {
 
 /**
  * Codex CLI en modo no interactivo (`codex exec`).
- * Verificado con Codex 0.156.1: `--json` emite JSONL; el id de hilo llega en
+ * Verificado con Codex 0.156.1 y 0.180.0: `--json` emite JSONL; el id de hilo llega en
  * `thread.started`; `exec resume` no acepta `-C` ni `-s` (hereda el directorio
  * y el sandbox se fija con `-c sandbox_mode`); el acta se lee del archivo de `-o`.
  * Codex no reporta el modelo efectivo en los eventos: identidad "unreported".

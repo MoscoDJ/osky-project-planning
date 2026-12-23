@@ -12,7 +12,7 @@ import { ReplicateAdapter } from "./adapters/replicate.js";
 import { FakeAdapter } from "./adapters/fake.js";
 import { Registry } from "./adapters/registry.js";
 import type { SecretResolver } from "./adapters/types.js";
-import { resolveSpecRef } from "./catalog.js";
+import { resolveSpecRef, upgradeSpec } from "./catalog.js";
 import type { WebSearchBackend } from "./tools/websearch.js";
 import type { ToolServer } from "./tools/mcp-server.js";
 import { normalizeSpec } from "./engine.js";
@@ -40,10 +40,10 @@ export interface AppConfig {
 }
 
 export const DEFAULT_MODELS: ModelDefaults = {
-  participants: [resolveSpecRef("claude-fable-5.1@claude-code:cli-key"), resolveSpecRef("gpt-6-astra@codex:cli-login")],
-  substitute: resolveSpecRef("kimi-k3@digitalocean:api"),
-  consolidator: resolveSpecRef("gemini-4-argon@google:api"),
-  consolidatorAlt: resolveSpecRef("kimi-k3@digitalocean:api"),
+  participants: [resolveSpecRef("claude-fable-5.2@claude-code:cli-key"), resolveSpecRef("gpt-6.3-astra@codex:cli-login")],
+  substitute: resolveSpecRef("kimi-k3.1-pro@digitalocean:api"),
+  consolidator: resolveSpecRef("gemini-4-carbon@google:api"),
+  consolidatorAlt: resolveSpecRef("kimi-k3.1-pro@digitalocean:api"),
 };
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -94,10 +94,12 @@ function normalizeModels(m: any): ModelDefaults {
   }
   delete out.A;
   delete out.B;
-  out.participants = out.participants.map(normalizeSpec);
-  out.substitute = normalizeSpec(out.substitute);
-  out.consolidator = normalizeSpec(out.consolidator);
-  out.consolidatorAlt = normalizeSpec(out.consolidatorAlt);
+  // Los modelos retirados del catálogo pasan a su sucesor (p. ej. Gemini 4 Argon → Gemini 4 Carbon).
+  const fix = (s: ModelSpec) => upgradeSpec(normalizeSpec(s));
+  out.participants = out.participants.map(fix);
+  out.substitute = fix(out.substitute);
+  out.consolidator = fix(out.consolidator);
+  out.consolidatorAlt = fix(out.consolidatorAlt);
   return out as ModelDefaults;
 }
 

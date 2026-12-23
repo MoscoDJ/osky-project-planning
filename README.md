@@ -39,23 +39,29 @@ Los CLIs ya traen archivos, web e imágenes. La app les añade por MCP lo que le
 `--mcp-config`, Codex con `-c mcp_servers.osky…` y aprobación previa, y Gemini CLI con
 `.gemini/settings.json` en el workspace (excluido de git) y la carpeta marcada como confiable.
 
-Catálogo (solo topes de gama, verificado el 2-oct-2026; Gemini 4 Argon desde el 19-oct-2026):
-Claude Fable 5.1, Claude Opus 5.5, GPT-6 Astra, Gemini 4 Argon, Grok 4.7, Kimi K3, DeepSeek V4
-Pro, Qwen3.8 Max y GLM-5.3 (Gemini 3.1 Pro sigue disponible como generación anterior). Cada
-uno lista sus vías disponibles (`osky-planning models`). En la app hay además "Otro modelo"
-para escribir un id a mano cuando salga un modelo nuevo.
+Catálogo (solo topes de gama, actualizado el 23-dic-2026): Claude Fable 5.2, Claude Opus 5.6,
+GPT-6.3 Astra, Gemini 4 Carbon, Grok 4.7, Kimi K3.1 Pro, DeepSeek V4 Pro, Qwen4 Max y GLM-5.4.
+Siguen como generación anterior Gemini 3.1 Pro (única vía por Replicate), y Qwen3.8 Max y
+GLM-5.3 (únicas versiones en DigitalOcean). Cada uno lista sus vías disponibles
+(`osky-planning models`). En la app hay además "Otro modelo" para escribir un id a mano cuando
+salga un modelo nuevo.
+
+Cuando un modelo tiene sucesor sale del catálogo, y los ajustes guardados que lo usan pasan
+solos al sucesor por la misma vía (Fable 5.1 → 5.2, Opus 5.5 → 5.6, GPT-6 Astra → GPT-6.3
+Astra, Gemini 4 Argon → Gemini 4 Carbon, Kimi K3 → K3.1 Pro). Los debates ya creados conservan
+el modelo con el que empezaron.
 
 Notas de acceso:
 - Gemini CLI ya no acepta login de cuentas personales de Google desde el 18-jun-2026; se usa
   con `GEMINI_API_KEY`. La app también lee la clave de `~/.gemini/.env`.
-- La app necesita Gemini CLI 0.60.0 o posterior (`npm install -g @google/gemini-cli@latest`);
+- La app necesita Gemini CLI 0.60.0 o posterior (`npm install -g @google/gemini-cli@latest`)
+  y Codex CLI 0.177.1 o posterior para GPT-6.3 Astra (`npm install -g @openai/codex@latest`);
   Ajustes marca las versiones anteriores como desactualizadas.
-- Gemini 4 Argon consolida por defecto vía la API oficial de Google con la misma
-  `GEMINI_API_KEY`. También funciona en Gemini CLI 0.60 o posterior (probado el 3-nov-2026
-  con búsqueda web, archivos y las herramientas de la app), aunque el CLI avisa que no está
-  optimizado para Gemini 4.
-- Claude Fable 5.1 en Claude Code con login: en Pro solo con créditos de uso; en Max y en
-  asientos premium de Team, incluido hasta el 50% del límite semanal.
+- Gemini 4 Carbon consolida por defecto vía la API oficial de Google con la misma
+  `GEMINI_API_KEY`. Google retiró Gemini 4 Argon el 15-dic-2026 y redirige sus llamadas a
+  Carbon. Carbon también funciona en Gemini CLI (probado el 23-dic-2026 con la 0.74.1).
+- Claude Fable 5.2 en Claude Code con login: en Pro solo con créditos de uso; en Max y Team,
+  con un límite semanal propio de Fable.
 - Codex con clave usa `CODEX_API_KEY` solo para `codex exec`; no toca el login guardado.
 - Usar CLIs de suscripción desde una app propia puede chocar con los términos de consumo de
   cada proveedor; revísalos antes de distribuir.
@@ -141,7 +147,7 @@ debate key OPENROUTER_API_KEY      # guarda una clave (la lee de stdin)
 
 # Crear un debate (sorteo del orden; --start B fija quién abre)
 debate new "Mi proyecto" --brief-file peticion.md --rounds 3 --decision "Todo en español"
-debate new "Mi proyecto" --brief "..." -m claude-fable-5.1@anthropic:api gpt-6-astra@codex:cli-login grok-4.7@openrouter:api
+debate new "Mi proyecto" --brief "..." -m claude-fable-5.2@anthropic:api gpt-6.3-astra@codex:cli-login grok-4.7@openrouter:api
 debate new "Mi proyecto" --brief "..." --cycle-order alternate   # alterna quién abre cada ciclo
 debate new "Prueba" --brief "..." --fake --participants 3 --run      # simulado, sin cuota
 
@@ -181,7 +187,7 @@ debate accept <workspace> · debate discard <workspace>
 - Turnos estrictamente secuenciales; un turno solo se publica si el modelo efectivo es el
   autorizado, el acta valida contra el schema, solo cambió `plan.md`, el Markdown conserva
   la plantilla y partió de la versión vigente. Si algo falla, `git` restaura el plan.
-- Fallo → un reintento con el mismo modelo → el sustituto configurado (Kimi K3 por defecto) cubre el turno, marcado como
+- Fallo → un reintento con el mismo modelo → el sustituto configurado (Kimi K3.1 Pro por defecto) cubre el turno, marcado como
   sustituto; el modelo original vuelve en su siguiente turno.
 - Pregunta bloqueante → el turno se pausa; la respuesta del usuario lo continúa en la
   misma sesión sin consumir intervención.

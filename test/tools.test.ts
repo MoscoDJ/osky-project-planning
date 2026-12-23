@@ -321,7 +321,7 @@ describe("ciclo de herramientas en las APIs", () => {
       if (bodies.length === 1) {
         return sse([
           {
-            model: "gemini-4-argon",
+            model: "gemini-4-carbon",
             choices: [
               {
                 delta: {
@@ -342,11 +342,11 @@ describe("ciclo de herramientas en las APIs", () => {
           },
         ]);
       }
-      return sse([{ model: "gemini-4-argon", choices: [{ delta: { content: "===PLAN===\n# Plan\nPresupuesto 48500\n===FIN===" }, finish_reason: "stop" }] }]);
+      return sse([{ model: "gemini-4-carbon", choices: [{ delta: { content: "===PLAN===\n# Plan\nPresupuesto 48500\n===FIN===" }, finish_reason: "stop" }] }]);
     }) as any;
     const a = new OpenAICompatAdapter({ secrets: () => "k", fetchImpl, webSearch: "none" });
     const tools: string[] = [];
-    const r = await a.runTurn(turnReq(resolveSpecRef("gemini-4-argon@google:api")), (e) => {
+    const r = await a.runTurn(turnReq(resolveSpecRef("gemini-4-carbon@google:api")), (e) => {
       if (e.type === "tool") tools.push(e.text);
     });
     expect(r.ok).toBe(true);
@@ -370,7 +370,7 @@ describe("ciclo de herramientas en las APIs", () => {
       return sse([{ model: "m", choices: [{ delta: { content: "===PLAN===\n# P\n===FIN===" }, finish_reason: "stop" }] }]);
     }) as any;
     const a = new OpenAICompatAdapter({ secrets: () => "k", fetchImpl });
-    const r = await a.runTurn(turnReq(resolveSpecRef("kimi-k3@digitalocean:api")), () => undefined);
+    const r = await a.runTurn(turnReq(resolveSpecRef("kimi-k3.1-pro@digitalocean:api")), () => undefined);
     expect(r.ok).toBe(true);
     expect(bodies[1].tools).toBeUndefined();
     expect(bodies[1].messages[0].content).toContain("no tienes herramientas");
@@ -387,7 +387,7 @@ describe("ciclo de herramientas en las APIs", () => {
       return sse([{ choices: [{ delta: { content: "===PLAN===\n# P\n===FIN===" }, finish_reason: "stop" }] }]);
     }) as any;
     const a = new OpenAICompatAdapter({ secrets: () => "k", fetchImpl });
-    const r = await a.runTurn(turnReq(resolveSpecRef("gpt-6-astra@openai:api")), () => undefined);
+    const r = await a.runTurn(turnReq(resolveSpecRef("gpt-6.3-astra@openai:api")), () => undefined);
     expect(r.ok).toBe(true);
     const userImg = bodies[1].messages.at(-1);
     expect(userImg.role).toBe("user");
@@ -421,14 +421,14 @@ describe("ciclo de herramientas en las APIs", () => {
             },
             async finalMessage() {
               handlers.text?.(reply.text);
-              return { id: `m${calls.length}`, model: "claude-opus-5-5", stop_reason: reply.stop_reason, usage: {}, content: reply.content };
+              return { id: `m${calls.length}`, model: "claude-opus-5-6", stop_reason: reply.stop_reason, usage: {}, content: reply.content };
             },
           };
         },
       },
     };
     const a = new AnthropicAdapter({ secrets: () => "k", clientFactory: () => fakeClient });
-    const r = await a.runTurn(turnReq(resolveSpecRef("claude-opus-5.5@anthropic:api"), { role: "consolidator", allowWeb: true }), () => undefined);
+    const r = await a.runTurn(turnReq(resolveSpecRef("claude-opus-5.6@anthropic:api"), { role: "consolidator", allowWeb: true }), () => undefined);
     expect(r.ok).toBe(true);
     expect(r.fullDocument).toContain("Plan con logo");
     const names = calls[0].tools.map((t: any) => t.name);
@@ -456,7 +456,7 @@ describe("corrección del acta", () => {
       return sse([{ model: "m", choices: [{ delta: { content: `===ACTA===\n${JSON.stringify(ACTA)}\n===FIN===` }, finish_reason: "stop" }] }]);
     }) as any;
     const a = new OpenAICompatAdapter({ secrets: () => "k", fetchImpl, webSearch: "none" });
-    const r = await a.runTurn(turnReq(resolveSpecRef("kimi-k3@digitalocean:api"), { role: "participant" }), () => undefined);
+    const r = await a.runTurn(turnReq(resolveSpecRef("kimi-k3.1-pro@digitalocean:api"), { role: "participant" }), () => undefined);
     expect(r.ok).toBe(true);
     expect(r.fullDocument).toContain("Plan bueno");
     expect(r.acta).toEqual(ACTA);

@@ -9,10 +9,11 @@ import { getSecret, secretStatus } from "../../src/core/secrets.js";
 import type { AppConfig } from "../../src/core/config.js";
 import { findExecutable } from "./paths.js";
 import { MIN_GEMINI_CLI } from "../../src/core/adapters/gemini.js";
+import { MIN_CODEX_CLI } from "../../src/core/adapters/codex.js";
 import { SEARCH_PROVIDERS } from "../../src/core/tools/websearch.js";
 
 /** Versión mínima que la app necesita de cada CLI. */
-const MIN_VERSION: Partial<Record<CliBinary, string>> = { gemini: MIN_GEMINI_CLI };
+const MIN_VERSION: Partial<Record<CliBinary, string>> = { gemini: MIN_GEMINI_CLI, codex: MIN_CODEX_CLI };
 
 /** Compara versiones "a.b.c" (ignora sufijos). Negativo si a < b. */
 export function compareVersions(a: string, b: string): number {

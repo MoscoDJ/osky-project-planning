@@ -131,7 +131,7 @@ program
   .option("--participants <n>", "con --fake: cuántos participantes simulados", "2")
   .option("--decision <text...>", "decisiones o restricciones del usuario")
   .option("--fake", "usar participantes simulados (sin cuota)", false)
-  .option("--no-substitute", "desactivar la sustitución automática por Kimi K3")
+  .option("--no-substitute", "desactivar la sustitución automática por el sustituto configurado")
   .option("--cycle-order <global|alternate>", "orden de los ciclos de observación", "global")
   .option("--run", "ejecutar la fase inicial de inmediato", false)
   .action(async (title: string, o) => {

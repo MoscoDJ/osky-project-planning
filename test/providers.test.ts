@@ -11,7 +11,7 @@ import { AnthropicAdapter } from "../src/core/adapters/anthropic.js";
 import { ReplicateAdapter } from "../src/core/adapters/replicate.js";
 import type { TurnRequest } from "../src/core/adapters/types.js";
 import { DEFAULT_MODELS, FAKE_MODELS, fakeParticipants } from "../src/core/config.js";
-import { CATALOG, resolveSpecRef } from "../src/core/catalog.js";
+import { CATALOG, SUCCESSORS, getCatalogModel, resolveSpecRef, upgradeSpec } from "../src/core/catalog.js";
 import { PROVIDERS, getProvider } from "../src/core/providers.js";
 import { readSecretsSync, secretStatus, setSecret } from "../src/core/secrets.js";
 import { ACTA_SCHEMA } from "../src/core/schema.js";
@@ -187,14 +187,14 @@ describe("adaptador compatible con OpenAI", () => {
 
   it("falla con un mensaje claro si falta la clave o el proveedor responde error", async () => {
     const a = new OpenAICompatAdapter({ secrets: () => undefined });
-    const r = await a.runTurn(req(resolveSpecRef("kimi-k3@moonshot:api")), () => undefined);
+    const r = await a.runTurn(req(resolveSpecRef("kimi-k3.1-pro@moonshot:api")), () => undefined);
     expect(r.ok).toBe(false);
     expect(r.error).toMatch(/MOONSHOT_API_KEY/);
     const b = new OpenAICompatAdapter({
       secrets: () => "k",
       fetchImpl: (async () => new Response('{"error":"no"}', { status: 402 })) as unknown as typeof fetch,
     });
-    const r2 = await b.runTurn(req(resolveSpecRef("kimi-k3@digitalocean:api")), () => undefined);
+    const r2 = await b.runTurn(req(resolveSpecRef("kimi-k3.1-pro@digitalocean:api")), () => undefined);
     expect(r2.error).toMatch(/HTTP 402 \(cuenta sin saldo/);
   });
 });
@@ -207,7 +207,7 @@ describe("adaptador de la API de Anthropic (SDK)", () => {
       const ev = (type: string, data: object) => [`event: ${type}`, `data: ${JSON.stringify({ type, ...data })}`, ""];
       return sse([
         ...ev("message_start", {
-          message: { id: "msg_1", type: "message", role: "assistant", model: "claude-fable-5-1", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 0 } },
+          message: { id: "msg_1", type: "message", role: "assistant", model: "claude-fable-5-2", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 0 } },
         }),
         ...ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } }),
         ...ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: INLINE_OUT } }),
@@ -220,12 +220,12 @@ describe("adaptador de la API de Anthropic (SDK)", () => {
       secrets: () => "sk-ant",
       clientFactory: (apiKey) => new Anthropic({ apiKey, fetch: fetchImpl, maxRetries: 0 }),
     });
-    const r = await a.runTurn(req(resolveSpecRef("claude-fable-5.1@anthropic:api"), { allowWeb: true }), () => undefined);
+    const r = await a.runTurn(req(resolveSpecRef("claude-fable-5.2@anthropic:api"), { allowWeb: true }), () => undefined);
     expect(r.error).toBeUndefined();
     expect(r.ok).toBe(true);
-    expect(r.modelsReported).toEqual(["claude-fable-5-1"]);
+    expect(r.modelsReported).toEqual(["claude-fable-5-2"]);
     expect(r.fullDocument).toBe(PLAN);
-    expect(body.model).toBe("claude-fable-5-1");
+    expect(body.model).toBe("claude-fable-5-2");
     expect(body.output_config).toEqual({ effort: "high" });
     expect(body.tools[0].name).toBe("web_search");
     expect(body.stream).toBe(true);
@@ -275,7 +275,26 @@ describe("claves y catálogo", () => {
     }
     expect(PROVIDERS.find((p) => p.id === "gemini-cli")!.access).toEqual(["cli-key"]);
     expect(() => resolveSpecRef("modelo-mediano")).toThrow(/catálogo/);
-    expect(resolveSpecRef("gpt-6-astra@codex:cli-login")).toMatchObject({ adapter: "codex", model: "gpt-6-astra", access: "cli-login" });
-    expect(DEFAULT_MODELS.consolidator).toMatchObject({ adapter: "openai-compat", provider: "google", model: "gemini-4-argon", effort: "high" });
+    expect(resolveSpecRef("gpt-6.3-astra@codex:cli-login")).toMatchObject({ adapter: "codex", model: "gpt-6.3-astra", access: "cli-login" });
+    expect(DEFAULT_MODELS.consolidator).toMatchObject({ adapter: "openai-compat", provider: "google", model: "gemini-4-carbon", effort: "high" });
+  });
+
+  it("pasa los modelos retirados a su sucesor por la misma vía", () => {
+    for (const [old, next] of Object.entries(SUCCESSORS)) {
+      expect(getCatalogModel(next), `${old} → ${next}`).toBeDefined();
+    }
+    // Referencias viejas de la CLI.
+    expect(resolveSpecRef("gemini-4-argon@google:api")).toMatchObject({ catalogId: "gemini-4-carbon", model: "gemini-4-carbon" });
+    expect(resolveSpecRef("gpt-6-astra")).toMatchObject({ catalogId: "gpt-6.3-astra", adapter: "codex" });
+    // GLM-5.3 sigue en el catálogo solo por DigitalOcean; por Z.ai pasa a GLM-5.4.
+    expect(resolveSpecRef("glm-5.3@digitalocean:api")).toMatchObject({ catalogId: "glm-5.3", model: "glm-5.3" });
+    expect(resolveSpecRef("glm-5.3@zai:api")).toMatchObject({ catalogId: "glm-5.4", model: "glm-5.4" });
+    // Ajustes guardados: conserva vía y esfuerzo.
+    const saved: ModelSpec = { adapter: "claude", provider: "claude-code", access: "cli-login", model: "claude-fable-5-1", effort: "max", label: "Claude Fable 5.1", catalogId: "claude-fable-5.1" };
+    expect(upgradeSpec(saved)).toMatchObject({ adapter: "claude", provider: "claude-code", access: "cli-login", model: "claude-fable-5-2", effort: "max", label: "Claude Fable 5.2", catalogId: "claude-fable-5.2" });
+    const glmDo: ModelSpec = { adapter: "openai-compat", provider: "digitalocean", access: "api", model: "glm-5.3", label: "GLM-5.3", catalogId: "glm-5.3" };
+    expect(upgradeSpec(glmDo)).toBe(glmDo);
+    const custom: ModelSpec = { adapter: "openai-compat", provider: "openrouter", access: "api", model: "x/y", label: "Personalizado" };
+    expect(upgradeSpec(custom)).toBe(custom);
   });
 });

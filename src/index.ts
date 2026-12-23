@@ -11,7 +11,7 @@ export { ReplicateAdapter } from "./core/adapters/replicate.js";
 export type { Adapter, AdapterRegistry, TurnRequest, TurnResult } from "./core/adapters/types.js";
 export { ACTA_SCHEMA, validateActa, renderActa } from "./core/schema.js";
 export { PROVIDERS, getProvider, ACCESS_LABEL, type ProviderDef } from "./core/providers.js";
-export { CATALOG, getCatalogModel, resolveSpecRef, specFromOffering, specRef, offeringKey, type CatalogModel, type Offering } from "./core/catalog.js";
+export { CATALOG, SUCCESSORS, getCatalogModel, resolveSpecRef, upgradeSpec, specFromOffering, specRef, offeringKey, type CatalogModel, type Offering } from "./core/catalog.js";
 export * from "./core/secrets.js";
 export * from "./core/types.js";
 export * as prompts from "./core/prompts.js";
